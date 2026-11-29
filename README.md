@@ -8,8 +8,9 @@ The technical name of the module is `seatmap_pro_event`. It depends on `website_
 
 **Status:** early version for Odoo 20.0. The module's 40 tests pass on Odoo 20.0 Community (commit `16c3a60`).
 With the module installed, the post-install tests of `event`, `event_sale`, `website_event`, and
-`website_event_sale` also pass. The purchase in a browser was checked on the 19.0 branch; on 20.0 it is still
-open.
+`website_event_sale` also pass. On 29.11.2026 a full purchase passed in a browser on Odoo 20.0: three seats on a
+9671-seat demo venue, paid with the Odoo demo payment provider, three confirmed attendees with seats. In a new
+session the three seats showed as sold and could not be selected.
 
 ## What you need
 
