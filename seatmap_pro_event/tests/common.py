@@ -125,15 +125,14 @@ class SeatmapEventCommon(TestWebsiteEventSaleCommon):
         """A website cart with one line and one draft registration per seat, held by the cart's order."""
         order = self.env['sale.order'].create({
             'partner_id': (partner or self.partner).id,
-            'website_id': self.website.id,
+            'website_id': self.current_website.id,
         })
         for seat_id in seat_ids:
             seat = self.seats[seat_id]
-            values = order._cart_add(
+            values = order._cart_update(
                 product_id=seat.ticket_id.product_id.id,
-                quantity=1,
+                add_qty=1,
                 event_ticket_id=seat.ticket_id.id,
-                event_slot_id=False,
                 seatmap_seat_id=seat.id,
             )
             line = self.env['sale.order.line'].browse(values['line_id'])
@@ -143,6 +142,6 @@ class SeatmapEventCommon(TestWebsiteEventSaleCommon):
                 'event_id': self.event.id,
                 'sale_order_line_id': line.id,
             })
-            held, taken = self.Lock._acquire(self.event, False, seat, f'order-{order.id}', line=line)
+            held, taken = self.Lock._acquire(self.event, seat, f'order-{order.id}', line=line)
             self.assertTrue(held and not taken)
         return order

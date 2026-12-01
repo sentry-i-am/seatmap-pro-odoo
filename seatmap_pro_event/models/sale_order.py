@@ -5,8 +5,11 @@ from odoo.exceptions import ValidationError
 class SaleOrder(models.Model):
     _inherit = 'sale.order'
 
-    def _cart_find_product_line(self, *args, seatmap_seat_id=False, **kwargs):
-        lines = super()._cart_find_product_line(*args, seatmap_seat_id=seatmap_seat_id, **kwargs)
+    def _cart_find_product_line(self, product_id=None, line_id=None, seatmap_seat_id=False, **kwargs):
+        lines = super()._cart_find_product_line(product_id, line_id, seatmap_seat_id=seatmap_seat_id, **kwargs)
+        if line_id:
+            # The cart page updates a specific line, including a seat line.
+            return lines
         # A seat line only matches its own seat, and a plain ticket line never matches a seat line.
         return lines.filtered(lambda line: line.seatmap_seat_id.id == (seatmap_seat_id or False))
 
@@ -16,9 +19,9 @@ class SaleOrder(models.Model):
             values['seatmap_seat_id'] = seatmap_seat_id
         return values
 
-    def _verify_updated_quantity(self, order_line, product_id, new_qty, uom_id, *, seatmap_seat_id=False, **kwargs):
+    def _verify_updated_quantity(self, order_line, product_id, new_qty, *, seatmap_seat_id=False, **kwargs):
         new_qty, warning = super()._verify_updated_quantity(
-            order_line, product_id, new_qty, uom_id, seatmap_seat_id=seatmap_seat_id, **kwargs,
+            order_line, product_id, new_qty, seatmap_seat_id=seatmap_seat_id, **kwargs,
         )
         if (seatmap_seat_id or order_line.seatmap_seat_id) and new_qty > 1:
             return 1, _('A seat is sold once. Choose more seats on the map.')
@@ -31,7 +34,7 @@ class SaleOrder(models.Model):
             taken = self.env['seatmap.seat']
             for line in order.order_line.filtered('seatmap_seat_id'):
                 _held, line_taken = Lock._acquire(
-                    line.event_id, line.event_slot_id, line.seatmap_seat_id, f'order-{order.id}', line=line,
+                    line.event_id, line.seatmap_seat_id, f'order-{order.id}', line=line,
                 )
                 taken |= line_taken
             if taken:

@@ -155,4 +155,5 @@ class TestWebsiteSeatFlow(HttpCase, SeatmapEventCommon):
     def test_frontend_bundle_contains_the_seat_picker(self):
         bundle = self.env['ir.qweb']._get_asset_bundle('web.assets_frontend', debug_assets=True)
         js = ''.join(asset.content for asset in bundle.javascripts)
-        self.assertIn('seatmap_pro_event.seat_picker', js)
+        self.assertIn('@seatmap_pro_event/js/seat_picker', js)
+        self.assertIn('SeatmapSeatPicker', js)

@@ -13,8 +13,8 @@ from .common import SeatmapEventCommon
 @tagged('post_install', '-at_install')
 class TestSeatLocks(SeatmapEventCommon):
 
-    def acquire(self, seat_id, owner, slot=False):
-        return self.Lock._acquire(self.event, slot, self.seats[seat_id], owner)
+    def acquire(self, seat_id, owner):
+        return self.Lock._acquire(self.event, self.seats[seat_id], owner)
 
     def expire(self, locks):
         locks.expires_at = fields.Datetime.now() - timedelta(minutes=1)
@@ -32,8 +32,8 @@ class TestSeatLocks(SeatmapEventCommon):
         held_b, taken_b = self.acquire(1000, 'buyer-b')
         self.assertFalse(held_b)
         self.assertEqual(taken_b, self.seats[1000])
-        self.assertNotIn(self.seats[1000], self.event._seatmap_available_seats(False, 'buyer-b'))
-        self.assertIn(self.seats[1000], self.event._seatmap_available_seats(False, 'buyer-a'))
+        self.assertNotIn(self.seats[1000], self.event._seatmap_available_seats('buyer-b'))
+        self.assertIn(self.seats[1000], self.event._seatmap_available_seats('buyer-a'))
 
     def test_same_buyer_extends_the_hold(self):
         held, _taken = self.acquire(1000, 'buyer-a')
@@ -51,7 +51,7 @@ class TestSeatLocks(SeatmapEventCommon):
         held, taken = self.acquire(1000, 'buyer-b')
         self.assertFalse(held)
         self.assertEqual(taken, self.seats[1000])
-        self.assertNotIn(self.seats[1000], self.event._seatmap_available_seats(False, 'buyer-b'))
+        self.assertNotIn(self.seats[1000], self.event._seatmap_available_seats('buyer-b'))
 
     def test_cancelled_registration_frees_the_seat(self):
         registration = self.env['event.registration'].create({
@@ -80,23 +80,8 @@ class TestSeatLocks(SeatmapEventCommon):
         self.assertFalse(registration.copy().seatmap_seat_id)
 
     def test_seats_outside_mapped_zones_are_not_offered(self):
-        available = self.event._seatmap_available_seats(False, 'buyer-a')
+        available = self.event._seatmap_available_seats('buyer-a')
         self.assertEqual(sorted(available.mapped('seat_id')), [1000, 1001, 1002, 1003])
-
-    def test_one_seat_per_slot(self):
-        self.event.is_multi_slots = True
-        slot_1, slot_2 = self.env['event.slot'].create([
-            {'event_id': self.event.id, 'date': fields.Date.today() + timedelta(days=5),
-             'start_hour': 10, 'end_hour': 12},
-            {'event_id': self.event.id, 'date': fields.Date.today() + timedelta(days=5),
-             'start_hour': 14, 'end_hour': 16},
-        ])
-        held_1, _taken = self.acquire(1000, 'buyer-a', slot_1)
-        held_2, taken_2 = self.acquire(1000, 'buyer-b', slot_2)
-        self.assertTrue(held_1 and held_2)
-        self.assertFalse(taken_2)
-        _held, taken = self.acquire(1000, 'buyer-c', slot_1)
-        self.assertEqual(taken, self.seats[1000])
 
     def test_cart_has_one_line_per_seat(self):
         order = self.make_cart(1000, 1001)
@@ -106,7 +91,8 @@ class TestSeatLocks(SeatmapEventCommon):
         self.assertEqual(lines.registration_ids.seatmap_seat_id, self.seats[1000] | self.seats[1001])
         self.assertIn('Stalls, Row A, Seat 1', lines.filtered(lambda line: line.seatmap_seat_id == self.seats[1000]).name)
         line = lines[0]
-        order._cart_update_line_quantity(line.id, 3)
+        # The cart page of Odoo 18.0 sends the line and the new quantity.
+        order._cart_update(product_id=line.product_id.id, line_id=line.id, add_qty=None, set_qty=3)
         self.assertEqual(line.product_uom_qty, 1)
 
     def test_expired_hold_leaves_the_cart(self):
@@ -170,7 +156,7 @@ class TestSeatLocks(SeatmapEventCommon):
     def test_removing_the_line_frees_the_seat(self):
         order = self.make_cart(1000)
         line = order.order_line.filtered('seatmap_seat_id')
-        order._cart_update_line_quantity(line.id, 0)
+        order._cart_update(product_id=line.product_id.id, line_id=line.id, add_qty=None, set_qty=0)
         self.assertFalse(self.Lock.search([('seat_id', '=', self.seats[1000].id)]))
         held, _taken = self.acquire(1000, 'buyer-b')
         self.assertTrue(held)

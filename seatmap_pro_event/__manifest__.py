@@ -1,6 +1,6 @@
 {
     'name': 'Seatmap Pro Seating for Events',
-    'version': '19.0.0.1.0',
+    'version': '18.0.0.1.0',
     'category': 'Marketing/Events',
     'summary': 'Buyers pick seats on a Seatmap Pro venue map when they register on the website',
     'author': 'Seatmap Pro',
@@ -17,7 +17,7 @@
     ],
     'assets': {
         'web.assets_frontend': [
-            'seatmap_pro_event/static/src/interactions/seat_picker.js',
+            'seatmap_pro_event/static/src/js/seat_picker.js',
             'seatmap_pro_event/static/src/scss/seat_picker.scss',
         ],
     },

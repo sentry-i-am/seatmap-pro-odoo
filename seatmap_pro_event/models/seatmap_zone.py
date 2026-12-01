@@ -17,7 +17,9 @@ class SeatmapZone(models.Model):
     seat_ids = fields.One2many('seatmap.seat', 'zone_id', string='Seats')
     seat_count = fields.Integer(compute='_compute_seat_count')
 
-    _zone_uniq = models.Constraint('unique(event_id, zone_id)', 'A pricing zone is imported once per event.')
+    _sql_constraints = [
+        ('zone_uniq', 'unique(event_id, zone_id)', 'A pricing zone is imported once per event.'),
+    ]
 
     @api.depends('seat_ids')
     def _compute_seat_count(self):

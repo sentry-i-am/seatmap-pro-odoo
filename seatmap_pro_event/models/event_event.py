@@ -13,6 +13,10 @@ SEAT_FIELDS = ('zone_id', 'sector', 'row', 'number')
 class EventEvent(models.Model):
     _inherit = 'event.event'
 
+    # Seats one buyer can hold at once. Odoo 19.0 names this limit EVENT_MAX_TICKETS; Odoo 18.0 has no
+    # such constant, so the module keeps the same value under its own name.
+    SEATMAP_MAX_SEATS = 30
+
     seatmap_event_id = fields.Char(
         string='Seatmap Pro event ID', copy=False,
         help='ID of the published Seatmap Pro event whose venue map buyers see.',
@@ -146,37 +150,34 @@ class EventEvent(models.Model):
     # Website
     # ------------------------------------------------------------------
 
-    def _seatmap_available_seats(self, slot, owner):
+    def _seatmap_available_seats(self, owner):
         """Seats a buyer can select: mapped to a ticket on sale, not booked, and not held by someone else."""
         self.ensure_one()
         event = self.sudo()
-        slot = slot or self.env['event.slot']
         tickets = event.event_ticket_ids.filtered(lambda ticket: ticket.sale_available and not ticket.is_expired)
         seats = self.env['seatmap.seat'].sudo().search([
             ('event_id', '=', event.id),
             ('zone_id.ticket_id', 'in', tickets.ids),
         ])
         Lock = self.env['seatmap.seat.lock'].sudo()
-        sold = Lock._sold_seat_ids(event, slot, seats)
+        sold = Lock._sold_seat_ids(event, seats)
         held = set(Lock.search([
             ('event_id', '=', event.id),
-            ('event_slot_id', '=', slot.id or False),
             ('expires_at', '>=', fields.Datetime.now()),
             ('owner', '!=', owner),
         ]).seat_id.ids)
         return seats.filtered(lambda seat: seat.id not in sold and seat.id not in held)
 
-    def _seatmap_frontend_config(self, slot, owner):
+    def _seatmap_frontend_config(self, owner):
         """Configuration for the seat picker. It holds only public values: never the organization token."""
         self.ensure_one()
         event = self.sudo()
         company = event.company_id or self.env.company
-        seats = event._seatmap_available_seats(slot, owner)
+        seats = event._seatmap_available_seats(owner)
         return {
             'rendererUrl': RENDERER_URL,
             **company._seatmap_public_config(),
             'eventId': event.seatmap_event_id,
-            'slotId': slot.id if slot else False,
             'currency': (event.company_id or self.env.company).currency_id.name,
             'lockUrl': f'/event/{event.id}/seatmap/lock',
             'registrationUrl': f'/event/{event.id}/registration/new',
@@ -188,7 +189,7 @@ class EventEvent(models.Model):
                 }
                 for seat in seats
             },
-            'maxSeats': self.EVENT_MAX_TICKETS,
+            'maxSeats': self.SEATMAP_MAX_SEATS,
             'labels': {
                 'selected': _('Selected seats: {count}, total {total}'),
                 'taken': _('Someone else has just taken these seats: {seats}. Choose other seats.'),

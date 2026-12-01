@@ -24,15 +24,6 @@ class SeatmapEventController(WebsiteEventSaleController):
             request.session[OWNER_SESSION_KEY] = owner
         return owner
 
-    def _seatmap_slot(self, event, slot_id):
-        if not slot_id:
-            return request.env['event.slot']
-        try:
-            slot_id = int(slot_id)
-        except (TypeError, ValueError):
-            return request.env['event.slot']
-        return event.sudo().event_slot_ids.filtered(lambda slot: slot.id == slot_id)
-
     def _seatmap_seats_by_seatmap_id(self, event, seatmap_ids):
         ids = []
         for value in seatmap_ids or []:
@@ -52,46 +43,41 @@ class SeatmapEventController(WebsiteEventSaleController):
     # ------------------------------------------------------------------
 
     @http.route(['/event/<model("event.event"):event>/seats'], type='http', auth='public', website=True, sitemap=False)
-    def seatmap_seats(self, event, slot_id=None, registration_error_code=None, **post):
+    def seatmap_seats(self, event, registration_error_code=None, **post):
         event_sudo = event.sudo()
         if not event_sudo.seatmap_enabled:
             return request.redirect(f'/event/{event.id}/register')
-        slot = self._seatmap_slot(event, slot_id)
         # The event layout also renders the standard registration modals, which need these values.
         values = self._prepare_event_register_values(event, **post)
         values.update({
-            'seatmap_slots': event_sudo.event_slot_ids._filter_open_slots() if event_sudo.is_multi_slots else False,
-            'event_slot': slot,
             'registration_error_code': registration_error_code,
             'seatmap_config': False,
         })
-        if event_sudo.event_registrations_open and (slot or not event_sudo.is_multi_slots):
-            config = event_sudo._seatmap_frontend_config(slot, self._seatmap_owner())
-            values['seatmap_config'] = json.dumps(config)
+        if event_sudo.event_registrations_open:
+            values['seatmap_config'] = json.dumps(event_sudo._seatmap_frontend_config(self._seatmap_owner()))
         return request.render('seatmap_pro_event.seat_picker_page', values)
 
-    @http.route(['/event/<model("event.event"):event>/seatmap/lock'], type='jsonrpc', auth='public', methods=['POST'], website=True)
-    def seatmap_lock(self, event, seat_ids, slot_id=False, release=False):
+    @http.route(['/event/<model("event.event"):event>/seatmap/lock'], type='json', auth='public', methods=['POST'], website=True)
+    def seatmap_lock(self, event, seat_ids, release=False, **kwargs):
         """Hold or release seats while the buyer clicks on the map. Seat ids are Seatmap Pro ids."""
         event_sudo = event.sudo()
         if not event_sudo.seatmap_enabled or not event_sudo.event_registrations_open:
             return {'held': [], 'taken': self._seatmap_parse_ids(seat_ids)}
-        slot = self._seatmap_slot(event, slot_id)
         seats = self._seatmap_seats_by_seatmap_id(event_sudo, self._seatmap_parse_ids(seat_ids))
         owner = self._seatmap_owner()
         Lock = request.env['seatmap.seat.lock'].sudo()
         if release:
-            Lock._release_owned(event_sudo, slot, seats, owner)
+            Lock._release_owned(event_sudo, seats, owner)
             return {'held': [], 'taken': []}
         open_holds = Lock.search_count([
             ('event_id', '=', event.id), ('owner', '=', owner), ('sale_order_line_id', '=', False),
             ('seat_id', 'not in', seats.ids),
         ])
-        if open_holds + len(seats) > event_sudo.EVENT_MAX_TICKETS:
+        if open_holds + len(seats) > event_sudo.SEATMAP_MAX_SEATS:
             return {'held': [], 'taken': seats.mapped('seat_id'), 'error': 'too_many'}
-        available = event_sudo._seatmap_available_seats(slot, owner)
+        available = event_sudo._seatmap_available_seats(owner)
         not_for_sale = seats - available
-        held, taken = Lock._acquire(event_sudo, slot, seats & available, owner)
+        held, taken = Lock._acquire(event_sudo, seats & available, owner)
         return {
             'held': held.seat_id.mapped('seat_id'),
             'taken': (taken | not_for_sale).mapped('seat_id'),
@@ -106,13 +92,12 @@ class SeatmapEventController(WebsiteEventSaleController):
         event_sudo = event.sudo()
         if not event_sudo.seatmap_enabled:
             return super().registration_new(event, **post)
-        slot = self._seatmap_slot(event, post.get('event_slot_id'))
         seats = self._seatmap_seats_by_seatmap_id(event_sudo, self._seatmap_parse_ids(post.get('seatmap_seat_ids')))
         if not seats:
             return False
         owner = self._seatmap_owner()
-        available = event_sudo._seatmap_available_seats(slot, owner)
-        _held, taken = request.env['seatmap.seat.lock'].sudo()._acquire(event_sudo, slot, seats & available, owner)
+        available = event_sudo._seatmap_available_seats(owner)
+        _held, taken = request.env['seatmap.seat.lock'].sudo()._acquire(event_sudo, seats & available, owner)
         taken |= seats - available
         if taken:
             return {'error': 'seat_taken', 'taken': taken.mapped('seat_id')}
@@ -133,7 +118,7 @@ class SeatmapEventController(WebsiteEventSaleController):
             }
         return values
 
-    def _seatmap_check_registrations(self, event, registrations, slot):
+    def _seatmap_check_registrations(self, event, registrations):
         """Return an error code, or False when every registration has its own seat held by this buyer."""
         seat_ids = [registration.get('seatmap_seat_id') for registration in registrations]
         if not seat_ids or not all(seat_ids) or len(set(seat_ids)) != len(seat_ids):
@@ -146,9 +131,7 @@ class SeatmapEventController(WebsiteEventSaleController):
             seat = seat_by_id[registration['seatmap_seat_id']]
             if seat.ticket_id.id != registration.get('event_ticket_id'):
                 return 'seat_required'
-            if (registration.get('event_slot_id') or False) != (slot.id or False):
-                return 'seat_required'
-        _held, taken = request.env['seatmap.seat.lock'].sudo()._acquire(event, slot, seats, self._seatmap_owner())
+        _held, taken = request.env['seatmap.seat.lock'].sudo()._acquire(event, seats, self._seatmap_owner())
         return 'seat_taken' if taken else False
 
     @http.route()
@@ -156,14 +139,9 @@ class SeatmapEventController(WebsiteEventSaleController):
         event_sudo = event.sudo()
         if event_sudo.seatmap_enabled:
             registrations = self._process_attendees_form(event, post)
-            slot_ids = {registration.get('event_slot_id') for registration in registrations}
-            if len(slot_ids) > 1:
-                return request.redirect(f'/event/{event.id}/seats?registration_error_code=seat_required')
-            slot = self._seatmap_slot(event, next(iter(slot_ids), False))
-            error = self._seatmap_check_registrations(event_sudo, registrations, slot)
+            error = self._seatmap_check_registrations(event_sudo, registrations)
             if error:
-                query = f'registration_error_code={error}' + (f'&slot_id={slot.id}' if slot else '')
-                return request.redirect(f'/event/{event.id}/seats?{query}')
+                return request.redirect(f'/event/{event.id}/seats?registration_error_code={error}')
         return super().registration_confirm(event, **post)
 
     def _create_attendees_from_registration_post(self, event, registration_data):
@@ -175,24 +153,25 @@ class SeatmapEventController(WebsiteEventSaleController):
         tickets = request.env['event.event.ticket'].sudo().browse(
             {data['event_ticket_id'] for data in registration_data if data.get('event_ticket_id')}
         )
-        if all(ticket.price == 0 for ticket in tickets) and not request.cart.id:
-            # Free seats skip the cart: the registrations are confirmed at once and the unique index
+        if all(ticket.price == 0 for ticket in tickets) and not request.website.sale_get_order().id:
+            # Free seats skip the cart: the registrations are confirmed at once and the exclusion constraint
             # protects the seats, so the holds are released.
             registrations = super()._create_attendees_from_registration_post(event, registration_data)
             Lock.search([('event_id', '=', event.id), ('owner', '=', owner),
                          ('seat_id', 'in', registrations.seatmap_seat_id.ids)]).unlink()
             return registrations
 
-        order_sudo = request.cart or request.website._create_cart()
+        order_sudo = request.website.sale_get_order(force_create=True)
+        if order_sudo.state != 'draft':
+            request.website.sale_reset()
+            order_sudo = request.website.sale_get_order(force_create=True)
         for data in registration_data:
             ticket = tickets.filtered(lambda t: t.id == data.get('event_ticket_id'))
             seat = request.env['seatmap.seat'].sudo().browse(data['seatmap_seat_id'])
-            slot_id = data.get('event_slot_id', False)
-            cart_values = order_sudo._cart_add(
+            cart_values = order_sudo._cart_update(
                 product_id=ticket.product_id.id,
-                quantity=1,
+                add_qty=1,
                 event_ticket_id=ticket.id,
-                event_slot_id=slot_id,
                 seatmap_seat_id=seat.id,
             )
             if not cart_values.get('line_id'):
@@ -201,13 +180,13 @@ class SeatmapEventController(WebsiteEventSaleController):
             data['sale_order_id'] = order_sudo.id
             data['sale_order_line_id'] = line.id
             Lock.search([
-                ('event_id', '=', event.id), ('event_slot_id', '=', slot_id or False),
-                ('seat_id', '=', seat.id), ('owner', '=', owner),
+                ('event_id', '=', event.id), ('seat_id', '=', seat.id), ('owner', '=', owner),
             ]).write({
                 'sale_order_line_id': line.id,
                 'sale_order_id': order_sudo.id,
                 'expires_at': Lock._expiry(event.sudo()),
             })
+        request.session['website_sale_cart_quantity'] = order_sudo.cart_quantity
         # The cart lines exist already, one per seat. Skip the website_event_sale step that would add
         # one line per ticket type and go straight to the registration creation of website_event.
         return super(WebsiteEventSaleController, self)._create_attendees_from_registration_post(event, registration_data)

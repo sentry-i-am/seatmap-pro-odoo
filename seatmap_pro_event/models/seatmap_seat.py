@@ -14,7 +14,9 @@ class SeatmapSeat(models.Model):
     row = fields.Char(readonly=True)
     number = fields.Char(readonly=True)
 
-    _seat_uniq = models.Constraint('unique(event_id, seat_id)', 'A seat is imported once per event.')
+    _sql_constraints = [
+        ('seat_uniq', 'unique(event_id, seat_id)', 'A seat is imported once per event.'),
+    ]
 
     @api.depends('sector', 'row', 'number')
     def _compute_display_name(self):

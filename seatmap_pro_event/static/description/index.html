@@ -25,7 +25,7 @@
         <li>Holds a seat for the buyer from the click on the map until payment, 15 minutes by default. A scheduled
             action releases expired holds and removes those seats from abandoned carts.</li>
         <li>Checks every seat again before payment, and the database refuses a second attendee for the same seat.</li>
-        <li>Works with the standard Odoo cart, checkout, payment providers, and events with several time slots.</li>
+        <li>Uses the standard Odoo cart and any payment provider you have set up.</li>
         <li>Keeps the Seatmap Pro organization token on your server. The browser receives only the public key and
             the event ID.</li>
     </ul>
@@ -42,7 +42,7 @@
     <ul style="font-size: 16px; line-height: 1.6; padding-left: 20px;">
         <li>A Seatmap Pro account. Its settings give you an organization token and a public key.</li>
         <li>A venue drawn in the Seatmap Pro editor and a published event on that venue.</li>
-        <li>Odoo 19.0 with the Events and eCommerce apps, on your own server or on Odoo.sh. Odoo Online cannot run
+        <li>Odoo 18.0 with the Events and eCommerce apps, on your own server or on Odoo.sh. Odoo Online cannot run
             modules with Python code.</li>
     </ul>
 

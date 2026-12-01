@@ -5,8 +5,7 @@ from odoo.exceptions import ValidationError
 class EventRegistration(models.Model):
     _inherit = 'event.registration'
 
-    # copy=False: a copied registration must not claim the same seat (Odoo 20.0 copies registrations
-    # for multi-use tickets).
+    # copy=False: a copied registration must not claim the same seat.
     seatmap_seat_id = fields.Many2one(
         'seatmap.seat', string='Seat', copy=False, ondelete='restrict', index='btree_not_null',
         domain="[('event_id', '=', event_id)]",
@@ -15,12 +14,15 @@ class EventRegistration(models.Model):
         string='Seat label', compute='_compute_seatmap_seat_label', store=True, copy=False,
     )
 
-    # One registration per seat and slot, unless it is cancelled. Cart registrations are drafts and count.
-    _seatmap_seat_uniq = models.UniqueIndex(
-        "(event_id, COALESCE(event_slot_id, 0), seatmap_seat_id) "
-        "WHERE seatmap_seat_id IS NOT NULL AND state != 'cancel'",
-        'This seat is already booked.',
-    )
+    # One registration per seat, unless it is cancelled. Cart registrations are drafts and count.
+    # Odoo 18.0 has no partial unique index in the ORM; a B-tree exclusion constraint with a WHERE clause
+    # behaves like one and keeps the error message.
+    _sql_constraints = [
+        ('seatmap_seat_uniq',
+         "EXCLUDE (event_id WITH =, seatmap_seat_id WITH =) "
+         "WHERE (seatmap_seat_id IS NOT NULL AND state != 'cancel')",
+         'This seat is already booked.'),
+    ]
 
     @api.depends('seatmap_seat_id.sector', 'seatmap_seat_id.row', 'seatmap_seat_id.number')
     def _compute_seatmap_seat_label(self):

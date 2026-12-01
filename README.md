@@ -6,17 +6,17 @@ supplies the venue drawing and the map the buyer clicks on.
 
 The technical name of the module is `seatmap_pro_event`. It depends on `website_event_sale`.
 
-**Status:** early version for Odoo 19.0. The module's 40 tests pass on Odoo 19.0 Community (commit `4104bb5`).
-With the module installed, the post-install tests of `event`, `event_sale`, `website_event`,
-`website_event_sale`, and `website_sale` also pass. A buyer has completed a purchase of three seats in a
-browser on a 9671-seat Seatmap Pro demo venue, paid with the Odoo demo payment provider. After payment, the
-three seats were no longer selectable in another browser session.
+**Status:** early version for Odoo 18.0, ported from the `19.0` branch. The module's 39 tests pass on Odoo
+18.0 Community (commit `5794ead`). With the module installed, the tests of `event_sale` and
+`website_event_sale` also pass; their browser tours were skipped on the test machine. A scripted purchase of
+three seats on a local server, paid with the Odoo demo payment provider, confirmed the order and gave each
+attendee its seat. The seat map in a browser has not been checked on Odoo 18.0 yet.
 
 ## What you need
 
 - You have a Seatmap Pro account. Its settings give you an organization token and a public key.
 - The venue is drawn in the Seatmap Pro editor, and an event on that venue is published.
-- You run Odoo 19.0 on your own server or on Odoo.sh, with the **Events** and **eCommerce** apps.
+- You run Odoo 18.0 on your own server or on Odoo.sh, with the **Events** and **eCommerce** apps.
   Odoo Online cannot load modules that contain Python code, so this module does not work there.
 
 ## Install
@@ -54,8 +54,7 @@ On the same tab, **Seat hold (minutes)** sets how long a seat stays reserved for
 
 ## What the buyer sees
 
-On the event page, the **Register** button becomes **Choose seats** and opens the seat map. For an event with
-several time slots, the buyer picks the slot first. Only seats that are free in Odoo can be selected, and they
+On the event page, the **Register** button becomes **Choose seats** and opens the seat map. Only seats that are free in Odoo can be selected, and they
 show the price of the mapped ticket.
 
 When the buyer continues, Odoo shows its usual attendee form with one attendee per seat. The seats go to the
@@ -75,7 +74,7 @@ safeguards so that two buyers cannot get the same seat:
 - Before payment, Odoo checks every seat in the cart again. An expired hold is renewed if the seat is still
   free. If the seat is taken, the buyer cannot pay and is asked to choose another seat.
 
-The database also refuses a second attendee for the same seat and slot, unless the first one is cancelled.
+The database also refuses a second attendee for the same seat, unless the first one is cancelled.
 
 ## Privacy and security notes
 
@@ -88,7 +87,7 @@ The database also refuses a second attendee for the same seat and slot, unless t
   redirects. If you run Seatmap Pro on premise, the server administrator lists its Booking API host in the
   `SEATMAP_PRO_ALLOWED_API_HOSTS` environment variable, for example
   `SEATMAP_PRO_ALLOWED_API_HOSTS=seatmap.example.com`. The **Booking API** setting accepts only these hosts.
-- Odoo 19.0 does not send a Content Security Policy for website pages. If your reverse proxy adds one, allow
+- Odoo 18.0 does not send a Content Security Policy for website pages. If your reverse proxy adds one, allow
   scripts from `https://cdn.jsdelivr.net`, connections to that host and to your Booking API host, and images
   over `https:` for the venue background.
 
@@ -98,22 +97,19 @@ The database also refuses a second attendee for the same seat and slot, unless t
   supported yet.
 - The price on the map is the ticket's price. Pricelists and discounts apply in the cart.
 - Standing areas from Seatmap Pro are not imported.
-- A buyer can hold up to 30 seats at once, the Odoo limit for one registration.
+- A buyer can hold up to 30 seats at once, the Odoo 19.0 limit for one registration.
 - The module's own texts are in English.
 
-## Odoo 20.0
+## Other Odoo versions
 
-The `20.0` branch of this repository carries the module for Odoo 20.0. It differs from this branch in these points:
+The `19.0` and `20.0` branches of this repository carry the module for Odoo 19.0 and 20.0. This branch differs
+from `19.0` in these points:
 
-- The pre-payment check overrides `_is_cart_ready_for_payment` instead of `_check_cart_is_ready_to_be_paid`.
-  When a seat is taken, the buyer sees a checkout alert and Odoo does not start the payment.
-- Access rights are declared in `security/ir.access.csv`, because Odoo 20.0 replaced `ir.model.access`.
-- A ticket can carry additional products in Odoo 20.0. Each seat line gets them as linked lines, and a seat
-  counts as free only when the ticket's total price is zero.
-- Odoo 20.0 copies an attendee for each scan of a multi-use ticket. The seat field is not copied, so the copy
-  does not conflict with the seat's unique index. Check-in reports should read the seat from the main attendee.
-- Odoo 20.0 brings an abandoned cart back when the buyer signs in again. The pre-payment check covers seats
-  that were released in the meantime.
+- Odoo 18.0 has no event time slots, so a seat is held and booked once per event.
+- The seat map is a legacy public widget, because Odoo 18.0 has no website interactions.
+- The cart calls use `_cart_update`, because Odoo 18.0 has no `_cart_add`.
+- The database rule for one attendee per seat is an exclusion constraint, because the Odoo 18.0 ORM has no
+  partial unique index.
 
 ## Security
 
