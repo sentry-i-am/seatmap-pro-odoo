@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-name="seatmap_pro_pos.SeatmapSeatPopup">
+        <Dialog title="title" size="'xl'">
+            <div class="o_seatmap_pro_pos">
+                <div t-if="state.error" class="alert alert-warning" role="alert" t-esc="state.error"/>
+                <div t-if="state.message" class="alert alert-warning" role="alert" t-esc="state.message"/>
+                <div t-ref="map" class="o_seatmap_pro_pos_map border rounded" role="application" aria-label="Venue map"/>
+                <p class="o_seatmap_pro_pos_summary mt-2 mb-0" aria-live="polite" t-esc="summary"/>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary o_seatmap_pro_pos_confirm" t-att-disabled="!state.count" t-on-click="confirm">Add seats</button>
+                <button class="btn btn-secondary" t-on-click="cancel">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

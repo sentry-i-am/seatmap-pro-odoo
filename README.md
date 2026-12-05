@@ -4,11 +4,13 @@ This Odoo module lets buyers pick seats on a [Seatmap Pro](https://seatmap.pro) 
 for an event on your Odoo website. Tickets, prices, the cart, payment, and attendees stay in Odoo. Seatmap Pro
 supplies the venue drawing and the map the buyer clicks on.
 
-The technical name of the module is `seatmap_pro_event`. It depends on `website_event_sale`.
+The technical name of the module is `seatmap_pro_event`. It depends on `website_event_sale`. A second module,
+`seatmap_pro_pos`, lets a cashier sell seats from the same map in Point of Sale.
 
-**Status:** early version for Odoo 19.0. The module's 40 tests pass on Odoo 19.0 Community (commit `4104bb5`).
-With the module installed, the post-install tests of `event`, `event_sale`, `website_event`,
-`website_event_sale`, and `website_sale` also pass. A buyer has completed a purchase of three seats in a
+**Status:** early version for Odoo 19.0. On 05.12.2026 the 41 tests of `seatmap_pro_event` and the 9 tests of
+`seatmap_pro_pos` passed on Odoo 19.0 Community (commit `fc67ef9`), browser tours included. With both modules
+installed, the tests and browser tours of `website_event_sale` also pass. Earlier, with commit
+`4104bb5`, the post-install tests of `event`, `event_sale`, `website_event`, and `website_sale` also passed. A buyer has completed a purchase of three seats in a
 browser on a 9671-seat Seatmap Pro demo venue, paid with the Odoo demo payment provider. After payment, the
 three seats were no longer selectable in another browser session.
 
@@ -94,12 +96,36 @@ The database also refuses a second attendee for the same seat and slot, unless t
 
 ## Limitations
 
-- The module covers the website. Seat selection in Point of Sale and in back-end sales orders is not
-  supported yet.
+- Seats are sold on the website and, with `seatmap_pro_pos`, in Point of Sale. Back-end sales orders do not
+  show the map.
 - The price on the map is the ticket's price. Pricelists and discounts apply in the cart.
 - Standing areas from Seatmap Pro are not imported.
 - A buyer can hold up to 30 seats at once, the Odoo limit for one registration.
 - The module's own texts are in English.
+
+## Point of Sale
+
+Install `seatmap_pro_pos` next to `seatmap_pro_event`. Odoo installs it by itself when `pos_event` and
+`seatmap_pro_event` are both installed.
+
+1. The cashier selects the event in the register. For an event with a Seatmap Pro map, the map opens in place of
+   the dialog where the cashier enters ticket quantities.
+2. The cashier clicks seats on the map. Each click holds the seat for the current order, so the website cannot
+   sell it meanwhile.
+3. The cashier selects **Add seats**. Odoo asks the attendee questions of the event as usual and adds one line
+   per ticket. The line note lists its seats, and the note is printed on the receipt.
+4. When the order reaches the server, each attendee gets its seat and the hold ends. From then on the website
+   shows the seat as sold. A refund cancels the attendee and frees the seat.
+
+If the seat is no longer free when the order reaches the server, for example because its hold expired and a
+website buyer took it, Odoo refuses the order and the register shows the error.
+
+Limitations:
+
+- The map needs a network connection. Without it the register shows an error and sells no seats for the event.
+- Events with time slots sell their seats on the website only.
+- A hold from the register lasts the event's **Seat hold (minutes)**. If the cashier removes a line from the
+  order, its seats stay held until the hold expires.
 
 ## Odoo 20.0
 
@@ -127,7 +153,15 @@ Run the tests with Odoo's test runner on a database that has `website_event_sale
 odoo-bin -d <database> -i seatmap_pro_event --test-enable --test-tags /seatmap_pro_event --stop-after-init
 ```
 
-The tests replace the Booking API with a local fake, so they make no network calls.
+The tests replace the Booking API with a local fake, so they make no network calls. The browser tours need
+Chrome and the `websocket-client` Python package. In the tours, a local stand-in replaces the renderer, so the
+tours do not load it from the CDN.
+
+Test the Point of Sale module the same way on a database with `pos_event`:
+
+```bash
+odoo-bin -d <database> -i seatmap_pro_pos --test-enable --test-tags /seatmap_pro_pos --stop-after-init
+```
 
 ## License
 
