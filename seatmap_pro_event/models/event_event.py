@@ -166,6 +166,10 @@ class EventEvent(models.Model):
         ]).seat_id.ids)
         return seats.filtered(lambda seat: seat.id not in sold and seat.id not in held)
 
+    def _seatmap_renderer_url(self):
+        """URL of the renderer module. The browser tours replace it with a local stand-in."""
+        return RENDERER_URL
+
     def _seatmap_frontend_config(self, slot, owner):
         """Configuration for the seat picker. It holds only public values: never the organization token."""
         self.ensure_one()
@@ -173,7 +177,7 @@ class EventEvent(models.Model):
         company = event.company_id or self.env.company
         seats = event._seatmap_available_seats(slot, owner)
         return {
-            'rendererUrl': RENDERER_URL,
+            'rendererUrl': event._seatmap_renderer_url(),
             **company._seatmap_public_config(),
             'eventId': event.seatmap_event_id,
             'slotId': slot.id if slot else False,

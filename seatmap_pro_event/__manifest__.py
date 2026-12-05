@@ -20,6 +20,9 @@
             'seatmap_pro_event/static/src/interactions/seat_picker.js',
             'seatmap_pro_event/static/src/scss/seat_picker.scss',
         ],
+        'web.assets_tests': [
+            'seatmap_pro_event/static/tests/tours/*.js',
+        ],
     },
     'images': [
         'static/description/banner.png',
