@@ -70,4 +70,11 @@
         </xpath>
     </template>
 
+    <!-- A seat is sold once: the cart shows its quantity without the plus and minus buttons. -->
+    <template id="cart_lines" inherit_id="website_sale.cart_lines" name="Seatmap Pro: seat quantity">
+        <xpath expr="//div[@name='website_sale_cart_line_quantity']/t[1]" position="attributes">
+            <attribute name="t-if">not line._is_not_sellable_line() and not line.seatmap_seat_id</attribute>
+        </xpath>
+    </template>
+
 </odoo>

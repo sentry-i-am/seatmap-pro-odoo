@@ -95,6 +95,10 @@ class TestWebsiteSeatFlow(HttpCase, SeatmapEventCommon):
         locks = self.Lock.search([('event_id', '=', self.event.id)])
         self.assertEqual(locks.sale_order_line_id, lines)
 
+        cart = self.url_open('/shop/cart').text
+        self.assertIn('Stalls, Row B, Seat 1', cart)
+        self.assertNotIn('js_add_cart_json', cart, 'A seat line has no plus and minus buttons')
+
     def test_second_buyer_cannot_take_a_held_or_sold_seat(self):
         self.lock(1000)
         form = self.attendee_form(1000)

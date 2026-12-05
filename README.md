@@ -10,7 +10,9 @@ The technical name of the module is `seatmap_pro_event`. It depends on `website_
 18.0 Community (commit `5794ead`). With the module installed, the tests of `event_sale` and
 `website_event_sale` also pass; their browser tours were skipped on the test machine. A scripted purchase of
 three seats on a local server, paid with the Odoo demo payment provider, confirmed the order and gave each
-attendee its seat. The seat map in a browser has not been checked on Odoo 18.0 yet.
+attendee its seat. On 05.12.2026 the same purchase passed in a browser on Odoo 18.0: the seat page loaded the
+renderer, three seats went to the cart, the demo payment confirmed the order, and the seats were taken for a new
+visitor. That test server had no Seatmap Pro account, so the venue map itself has not been drawn on 18.0 yet.
 
 ## What you need
 
